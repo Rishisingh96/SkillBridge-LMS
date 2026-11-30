@@ -44,7 +44,7 @@ const RevenueChart = ({ stats }) => {
 
       </div>
 
-      <ResponsiveContainer width="100%" height={350} minWidth={0} minHeight={undefined}>
+      <ResponsiveContainer width="100%" height={350} minWidth={0} minHeight={250}>
 
         <BarChart data={data}>
 

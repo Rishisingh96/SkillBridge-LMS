@@ -11,6 +11,7 @@ import {
   LogOut,
   X,
   Ticket,
+  UserCheck,
 } from "lucide-react";
 
 import { motion, AnimatePresence } from "framer-motion";
@@ -56,6 +57,12 @@ const AdminSidebar = ({
       title: "Manage Users",
       path: "/admin/users",
       icon: <Users size={21} />,
+    },
+
+    {
+      title: "Accept / Reject",
+      path: "/admin/educator-requests",
+      icon: <UserCheck size={21} />,
     },
 
     {

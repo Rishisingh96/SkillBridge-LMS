@@ -18,6 +18,11 @@ import {
 
   // Stats
   getPlatformStats,
+
+  // Educator Requests
+  getEducatorRequests,
+  approveEducatorRequest,
+  rejectEducatorRequest,
 } from "../controller/adminController.js";
 
 const adminRouter = express.Router();
@@ -26,6 +31,9 @@ const adminRouter = express.Router();
 adminRouter.get("/users", isAuth, isRole("admin"), getAllUsers);           // Sab users
 adminRouter.get("/students", isAuth, isRole("admin"), getAllStudents);     // Sirf students
 adminRouter.get("/educators", isAuth, isRole("admin"), getAllEducators);   // Sirf educators
+adminRouter.get("/educator-requests", isAuth, isRole("admin"), getEducatorRequests);               // Pending educator requests
+adminRouter.put("/educator-requests/:userId/approve", isAuth, isRole("admin"), approveEducatorRequest); // Approve educator
+adminRouter.put("/educator-requests/:userId/reject", isAuth, isRole("admin"), rejectEducatorRequest);   // Reject educator
 adminRouter.put("/ban/:userId", isAuth, isRole("admin"), banUser);         // Ban karo
 adminRouter.put("/unban/:userId", isAuth, isRole("admin"), unbanUser);     // Unban karo
 adminRouter.delete("/user/:userId", isAuth, isRole("admin"), deleteUser);  // Delete karo

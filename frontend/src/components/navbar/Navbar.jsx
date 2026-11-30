@@ -529,8 +529,8 @@ const Nav = () => {
             </div>
 
             {/* DASHBOARD BUTTON LEFT SIDE */}
-            {userData?.role ===
-              "educator" && (
+            {userData?.role === "educator" &&
+              userData?.educatorApprovalStatus === "approved" && (
 
                 <button
                   onClick={() =>
@@ -1217,8 +1217,8 @@ const Nav = () => {
                   ) : (
                     <>
                       {/* Dashboard */}
-                      {userData?.role ===
-                        "educator" && (
+                      {userData?.role === "educator" &&
+                        userData?.educatorApprovalStatus === "approved" && (
                           <button
                             onClick={() => {
                               navigate(

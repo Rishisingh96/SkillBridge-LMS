@@ -111,7 +111,22 @@ export const VerifyPayment = async (req, res) => {
     }
 
     // ======================================
-    // 3. SAFE DUPLICATE CHECK
+    // 3. PAYMENT REPLAY PROTECTION
+    // ======================================
+
+    const reusedPayment = await Enrollment.findOne({
+      paymentId: razorpay_payment_id,
+    });
+
+    if (reusedPayment) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment ID already used",
+      });
+    }
+
+    // ======================================
+    // 4. SAFE DUPLICATE CHECK
     // ======================================
 
     const existing = await Enrollment.findOne({

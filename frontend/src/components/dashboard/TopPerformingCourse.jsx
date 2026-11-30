@@ -11,8 +11,8 @@ const TopPerformingCourse = () => {
   const enrollmentByCourse = stats?.enrollmentByCourse || [];
 
   // Sabse zyada students wala course
-  const topCourse = enrollmentByCourse.sort(
-    (a, b) => b.enrollmentCount - a.enrollmentCount
+  const topCourse = [...enrollmentByCourse].sort(
+    (a, b) => (b.enrollmentCount || 0) - (a.enrollmentCount || 0)
   )[0];
 
   if (!topCourse) {

@@ -192,6 +192,26 @@ if (!lecture) {
   });
 }
 
+// Validate watch position to prevent progress spoofing
+if (
+  typeof currentPosition !== "number" ||
+  isNaN(currentPosition) ||
+  currentPosition < 0
+) {
+  return res.status(400).json({
+    success: false,
+    message: "currentPosition must be a non-negative number",
+  });
+}
+
+const lectureDuration = lecture.video?.duration || 0;
+if (lectureDuration > 0 && currentPosition > lectureDuration) {
+  return res.status(400).json({
+    success: false,
+    message: "currentPosition cannot exceed lecture duration",
+  });
+}
+
 let progress = await LectureProgress.findOne({
   user: userId,
   lecture: lectureId,

@@ -132,6 +132,13 @@ describe("💬 Phase 6: Discussions, Reviews & AI Tutor", () => {
   // COURSE REVIEWS & RATINGS
   // ==========================================
   describe("POST & GET /api/review", () => {
+    beforeEach(async () => {
+      // Reviews now require active enrollment (course is free → direct enroll)
+      await request(app)
+        .post(`/api/enrollment/enroll/${testCourse._id}`)
+        .set("Authorization", `Bearer ${student1Token}`);
+    });
+
     it("should allow user to submit a 5-star course review", async () => {
       const res = await request(app)
         .post("/api/review/createreview")

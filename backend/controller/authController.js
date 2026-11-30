@@ -28,20 +28,32 @@ export const signUP = async (req, res) => {
 
     const hashPassword = await bcrypt.hash(password, 10);
 
+    // Validate registration role (public registration cannot register as admin)
+    let assignedRole = "student";
+    if (role === "educator") {
+      assignedRole = "educator";
+    } else if (role && role !== "student") {
+      return res.status(400).json({ message: "Invalid registration role" });
+    }
+
+    // Educator registration must start with pending approval
+    const educatorApprovalStatus = assignedRole === "educator" ? "pending" : "not_applicable";
+
     // Create user with isVerified: true (no OTP required)
     const user = await User.create({
       name,
       email,
       password: hashPassword,
-      role: role || "student",
+      role: assignedRole,
+      educatorApprovalStatus,
       isVerified: true,
     });
 
     // Create session (same as login)
-    const token = await genToken(user._id);
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const currentSessionId = crypto.randomBytes(32).toString('hex');
     const sessionExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+    const token = await genToken(user._id, currentSessionId);
 
     // Update user session info
     user.currentSessionId = currentSessionId;
@@ -58,8 +70,8 @@ export const signUP = async (req, res) => {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    // Return safe user (exclude password)
-    const safeUser = await User.findById(user._id).select("-password");
+    // Return safe user (exclude password and sensitive fields)
+    const safeUser = await User.findById(user._id).select("-password -resetOtp -otpExpires -isOtpVerifed");
 
     return res.status(201).json({
       success: true,
@@ -100,10 +112,10 @@ export const login = async (req, res) => {
     }
 
     // Generate new session
-    const token = await genToken(user._id);
     const userAgent = req.headers['user-agent'] || 'Unknown Device';
     const currentSessionId = crypto.randomBytes(32).toString('hex');
     const sessionExpiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000; // 7 days
+    const token = await genToken(user._id, currentSessionId);
 
     // Update user session info
     user.currentSessionId = currentSessionId;
@@ -120,7 +132,7 @@ export const login = async (req, res) => {
     });
 
     const safeUser = await User.findById(user._id)
-.select("-password");
+.select("-password -resetOtp -otpExpires -isOtpVerifed");
 
 return res.status(200).json({
   success: true,
@@ -237,24 +249,44 @@ export const resetPassword = async (req, res) =>{
 //Google Singup
 export const googleAuth = async (req, res) =>{
         try {
-            const {name, email, photoUrl, role} = req.body
+            const {name, email, photoUrl, role} = req.body;
 
-            let user = await User.findOne({email})
+            if (!email) {
+                return res.status(400).json({ message: "Email is required" });
+            }
+
+            let user = await User.findOne({email});
 
             if(!user){
-                // Create new user with role, default to 'student' if not provided
+                // Validate registration role for new users
+                let assignedRole = "student";
+                if (role === "educator") {
+                  assignedRole = "educator";
+                } else if (role && role !== "student") {
+                  return res.status(400).json({ message: "Invalid registration role" });
+                }
+
+                const educatorApprovalStatus = assignedRole === "educator" ? "pending" : "not_applicable";
+
+                // Create new user with verified email
                 user = await User.create({
                     name,
-                    email ,
+                    email,
                     photoUrl,
-                    role: role || "student",
+                    role: assignedRole,
+                    educatorApprovalStatus,
                     isVerified: true, // Google users are auto-verified
-                })
+                });
             } else {
-                // Update existing user with Google photo if not present
+                // Check if user is banned
+                if (user.isBanned) {
+                    return res.status(403).json({ message: "Your account has been banned" });
+                }
+
+                // Existing Google users must retain their existing database role and approval status.
+                // Never silently promote or overwrite role/status.
                 if(!user.photoUrl && photoUrl){
-                    user.photoUrl = photoUrl
-                    await user.save()
+                    user.photoUrl = photoUrl;
                 }
             }
 
@@ -268,25 +300,29 @@ export const googleAuth = async (req, res) =>{
             user.lastLogin = Date.now();
             await user.save();
 
-            let token = await genToken(user._id)
+            let token = await genToken(user._id, currentSessionId);
 
             res.cookie("token", token, {
                 httpOnly:true,
                 secure: process.env.NODE_ENV === "production",  // when we deploye than chage true
                 sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
                 maxAge: 7*24*60*60*1000 // chage in milisecont
-            })
+            });
 
-            return res.status(201).json({
-                user: user,
+            // Return safe user without sensitive fields
+            const safeUser = await User.findById(user._id).select("-password -resetOtp -otpExpires -isOtpVerifed");
+
+            return res.status(200).json({
+                success: true,
+                user: safeUser,
                 token: token,
                 sessionId: currentSessionId,
-            })
+            });
 
         } catch (error) {
-            return res.status(500).json({message: `Google auth error: ${error.message}`})
+            return res.status(500).json({message: `Google auth error: ${error.message}`});
         }
-}
+};
 
 // Clear Session (for users stuck with stale sessions)
 export const clearSession = async (req, res) => {

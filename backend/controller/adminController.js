@@ -1,5 +1,6 @@
 import User from "../models/userModel.js";
 import Course from "../models/courseModel.js";
+import mongoose from "mongoose";
 
 // ── Sab Users ──────────────────────────────────────
 export const getAllUsers = async (req, res) => {
@@ -145,12 +146,27 @@ export const changeUserRole = async (req, res) => {
     }
 
     user.role = role;
+    if (role === "educator") {
+      // Safe behavior: manual promotion to educator sets to pending unless already approved
+      if (user.educatorApprovalStatus !== "approved") {
+        user.educatorApprovalStatus = "pending";
+      }
+    } else if (role === "student") {
+      user.educatorApprovalStatus = "not_applicable";
+    }
     await user.save();
     console.log("Role changed successfully for user:", user.name);
 
     return res.status(200).json({
       success: true,
       message: `Role changed to ${role}`,
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        educatorApprovalStatus: user.educatorApprovalStatus,
+      },
     });
   } catch (error) {
     console.log("Error in changeUserRole:", error);
@@ -241,6 +257,124 @@ export const getPlatformStats = async (req, res) => {
     });
   } catch (error) {
     console.log("Error in getPlatformStats:", error);
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// ── Educator Approval Requests (Pending) ───────────
+export const getEducatorRequests = async (req, res) => {
+  try {
+    const requests = await User.find({
+      role: "educator",
+      educatorApprovalStatus: "pending",
+    })
+      .select("-password -resetOtp -otpExpires -isOtpVerifed")
+      .sort({ createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      requests,
+      count: requests.length,
+    });
+  } catch (error) {
+    console.log("Error in getEducatorRequests:", error);
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// ── Approve Educator Request ───────────────────────
+export const approveEducatorRequest = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    // Atomic conditional update: only approve if role is educator and status is pending
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        role: "educator",
+        educatorApprovalStatus: "pending",
+      },
+      {
+        $set: { educatorApprovalStatus: "approved" },
+      },
+      { returnDocument: 'after' }
+    ).select("-password -resetOtp -otpExpires -isOtpVerifed");
+
+    if (!updatedUser) {
+      const existingUser = await User.findById(userId);
+      if (!existingUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (existingUser.role === "admin") {
+        return res.status(403).json({ message: "Cannot modify admin user" });
+      }
+      return res.status(400).json({
+        message: `Application is not pending approval (current status: ${existingUser.educatorApprovalStatus}, role: ${existingUser.role})`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Educator request approved for ${updatedUser.name}`,
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.log("Error in approveEducatorRequest:", error);
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+// ── Reject Educator Request ────────────────────────
+export const rejectEducatorRequest = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({ message: "Invalid user ID" });
+    }
+
+    // Atomic conditional update: change role to student and status to rejected
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        role: "educator",
+        educatorApprovalStatus: "pending",
+      },
+      {
+        $set: {
+          role: "student",
+          educatorApprovalStatus: "rejected",
+          currentSessionId: null,
+          sessionExpiresAt: null,
+        },
+      },
+      { returnDocument: 'after' }
+    ).select("-password -resetOtp -otpExpires -isOtpVerifed");
+
+    if (!updatedUser) {
+      const existingUser = await User.findById(userId);
+      if (!existingUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (existingUser.role === "admin") {
+        return res.status(403).json({ message: "Cannot modify admin user" });
+      }
+      return res.status(400).json({
+        message: `Application is not pending approval (current status: ${existingUser.educatorApprovalStatus}, role: ${existingUser.role})`,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Educator request rejected. Role changed to student for ${updatedUser.name}`,
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.log("Error in rejectEducatorRequest:", error);
     return res.status(500).json({ message: error.message });
   }
 };

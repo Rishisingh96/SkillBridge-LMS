@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../app.js";
 import Course from "../models/courseModel.js";
 import Module from "../models/moduleModel.js";
+import User from "../models/userModel.js";
 
 describe("📚 Phase 2: Course Studio, Modules & Lectures Test Suite", () => {
   let educatorToken;
@@ -15,19 +16,22 @@ describe("📚 Phase 2: Course Studio, Modules & Lectures Test Suite", () => {
       .post("/api/auth/signup")
       .send({
         name: "Educator John",
-        email: `educator_${Date.now()}@example.com`,
+        email: `educator_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@example.com`,
         password: "Password123#",
         role: "educator",
       });
     educatorToken = educatorRes.body.token;
     educatorId = educatorRes.body.user._id;
 
+    // Approve the educator for course studio testing
+    await User.findByIdAndUpdate(educatorId, { educatorApprovalStatus: "approved" });
+
     // 2. Create Student
     const studentRes = await request(app)
       .post("/api/auth/signup")
       .send({
         name: "Student Alice",
-        email: `student_${Date.now()}@example.com`,
+        email: `student_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@example.com`,
         password: "Password123#",
         role: "student",
       });

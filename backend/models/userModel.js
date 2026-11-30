@@ -60,6 +60,12 @@ const userSchema = new mongoose.Schema({
     required: true,
   },
 
+  educatorApprovalStatus: {
+    type: String,
+    enum: ["not_applicable", "pending", "approved", "rejected"],
+    default: "not_applicable",
+  },
+
   isBanned: {                            // ✅ Admin ban kar sake
     type: Boolean,
     default: false,

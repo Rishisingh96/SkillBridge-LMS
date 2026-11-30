@@ -67,7 +67,11 @@ const Login = () => {
       if (user.role === "admin") {
         navigate("/admin/dashboard");
       } else if (user.role === "educator") {
-        navigate("/educator/dashboard");
+        if (user.educatorApprovalStatus === "approved") {
+          navigate("/educator/dashboard");
+        } else {
+          navigate("/educator/pending-approval");
+        }
       } else {
         navigate("/student/dashboard");
       }
@@ -124,7 +128,11 @@ const Login = () => {
       if (userData.role === "admin") {
         navigate("/admin/dashboard");
       } else if (userData.role === "educator") {
-        navigate("/educator/dashboard");
+        if (userData.educatorApprovalStatus === "approved") {
+          navigate("/educator/dashboard");
+        } else {
+          navigate("/educator/pending-approval");
+        }
       } else {
         navigate("/student/dashboard");
       }

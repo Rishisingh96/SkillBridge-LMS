@@ -66,6 +66,8 @@ const BlogSubjects = lazy(() => import("./pages/educator/BlogSubjects"));
 const BlogTopics = lazy(() => import("./pages/educator/BlogTopics"));
 const BlogContent = lazy(() => import("./pages/educator/BlogContent"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const EducatorRequests = lazy(() => import("./pages/admin/EducatorRequests"));
+const PendingApproval = lazy(() => import("./pages/educator/PendingApproval"));
 const ManageUsers = lazy(() => import("./pages/admin/ManageUsers"));
 const ManageCourses = lazy(() => import("./pages/admin/ManageCourses"));
 const PlatformStats = lazy(() => import("./pages/admin/PlatformStats"));
@@ -214,7 +216,11 @@ function App() {
             ) : userData?.role === "admin" ? (
               <Navigate to="/admin/dashboard" />
             ) : userData?.role === "educator" ? (
-              <Navigate to="/educator/dashboard" />
+              userData?.educatorApprovalStatus === "approved" ? (
+                <Navigate to="/educator/dashboard" />
+              ) : (
+                <Navigate to="/educator/pending-approval" />
+              )
             ) : (
               <Navigate to="/student/dashboard" />
             )
@@ -309,9 +315,29 @@ function App() {
             !userData ? (
               <Navigate to="/login" />
             ) : userData?.role === "educator" ? (
-              <Navigate to="/educator/dashboard" />
+              userData?.educatorApprovalStatus === "approved" ? (
+                <Navigate to="/educator/dashboard" />
+              ) : (
+                <Navigate to="/educator/pending-approval" />
+              )
             ) : (
               <Navigate to="/" />
+            )
+          }
+        />
+
+        {/* Educator Pending Approval Page */}
+        <Route
+          path="/educator/pending-approval"
+          element={
+            !userData ? (
+              <Navigate to="/login" />
+            ) : userData?.role === "educator" && userData?.educatorApprovalStatus === "pending" ? (
+              <PendingApproval />
+            ) : userData?.role === "educator" && userData?.educatorApprovalStatus === "approved" ? (
+              <Navigate to="/educator/dashboard" replace />
+            ) : (
+              <Navigate to="/student/dashboard" replace />
             )
           }
         />
@@ -323,7 +349,13 @@ function App() {
             !userData ? (
               <Navigate to="/login" />
             ) : userData?.role === "educator" ? (
-              <EducatorLayout />
+              userData?.educatorApprovalStatus === "approved" ? (
+                <EducatorLayout />
+              ) : userData?.educatorApprovalStatus === "pending" ? (
+                <Navigate to="/educator/pending-approval" replace />
+              ) : (
+                <Navigate to="/student/dashboard" replace />
+              )
             ) : (
               <Navigate to="/" />
             )
@@ -385,6 +417,9 @@ function App() {
 
           {/* USERS */}
           <Route path="users" element={<ManageUsers />} />
+
+          {/* EDUCATOR REQUESTS */}
+          <Route path="educator-requests" element={<EducatorRequests />} />
 
           {/* COURSES */}
 

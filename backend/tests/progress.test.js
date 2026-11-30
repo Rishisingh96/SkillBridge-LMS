@@ -5,6 +5,7 @@ import Course from "../models/courseModel.js";
 import Module from "../models/moduleModel.js";
 import Lecture from "../models/lectureModel.js";
 import LectureProgress from "../models/lectureProgressModel.js";
+import User from "../models/userModel.js";
 
 describe("📈 Phase 4: Progress Tracking, Resume Playback & Quizzes", () => {
   let studentToken;
@@ -21,7 +22,7 @@ describe("📈 Phase 4: Progress Tracking, Resume Playback & Quizzes", () => {
       .post("/api/auth/signup")
       .send({
         name: "Progress Student",
-        email: `prog_student_${Date.now()}@example.com`,
+        email: `prog_student_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@example.com`,
         password: "Password123#",
         role: "student",
       });
@@ -33,12 +34,15 @@ describe("📈 Phase 4: Progress Tracking, Resume Playback & Quizzes", () => {
       .post("/api/auth/signup")
       .send({
         name: "Progress Educator",
-        email: `prog_educator_${Date.now()}@example.com`,
+        email: `prog_educator_${Date.now()}_${Math.random().toString(36).substring(2, 9)}@example.com`,
         password: "Password123#",
         role: "educator",
       });
     educatorToken = educatorRes.body.token;
     educatorId = educatorRes.body.user._id;
+
+    // Approve the educator for quiz authoring tests
+    await User.findByIdAndUpdate(educatorId, { educatorApprovalStatus: "approved" });
 
     // 3. Create Course, Module, Lecture
     testCourse = await Course.create({

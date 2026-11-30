@@ -1,5 +1,6 @@
 import Course from "../models/courseModel.js"
 import Review from "../models/reviewModel.js"
+import Enrollment from "../models/enrollmentModel.js"
 
 export const createReview = async (req, res) => {
     try {
@@ -12,6 +13,20 @@ export const createReview = async (req, res) => {
         if (!course) {
             return res.status(400).json({
                 message: "Course not found"
+            })
+        }
+
+        // Only enrolled students can review
+        const enrollment = await Enrollment.findOne({
+            user: userId,
+            course: courseId,
+            status: "active",
+            endDate: { $gt: new Date() },
+        })
+
+        if (!enrollment) {
+            return res.status(403).json({
+                message: "Enroll in the course before reviewing"
             })
         }
 

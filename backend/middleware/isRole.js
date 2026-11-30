@@ -15,9 +15,16 @@ const isRole = (...roles) => {
       });
     }
 
-    console.log("===== ROLE DEBUG =====");
-    console.log("User:", req.user);
-    console.log("Required Roles:", roles);
+    // If role includes educator and user is educator, verify approval
+    if (req.user.role === "educator" && req.user.educatorApprovalStatus !== "approved") {
+      return res.status(403).json({
+        success: false,
+        message: req.user.educatorApprovalStatus === "pending"
+          ? "Your educator account is pending admin approval."
+          : "Your educator application was rejected.",
+        approvalStatus: req.user.educatorApprovalStatus,
+      });
+    }
 
     next();
   };

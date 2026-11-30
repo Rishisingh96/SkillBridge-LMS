@@ -92,7 +92,7 @@ courseRoute.put("/comment/like/:lectureId/:commentId", isAuth, toggleCommentLike
 courseRoute.put("/comment/reply/like/:lectureId/:commentId/:replyId", isAuth, toggleReplyLike); // Reply like/unlike
 
 // Educator Only
-courseRoute.put("/comment/pin/:lectureId/:commentId", isAuth, togglePinComment);     // Comment pin karo
+courseRoute.put("/comment/pin/:lectureId/:commentId", isAuth, isRole("educator"), togglePinComment);     // Comment pin karo
 
 
 // Progress report 
@@ -143,7 +143,7 @@ courseRoute.options(
 
 // Dashboard stats
 // ──────────────────────────────────────────
-courseRoute.get("/dashboard-stats", isAuth, getDashboardStats);
+courseRoute.get("/dashboard-stats", isAuth, isRole("educator"), getDashboardStats);
 
 
 

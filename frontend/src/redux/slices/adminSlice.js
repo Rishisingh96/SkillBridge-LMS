@@ -160,6 +160,51 @@ export const fetchPlatformStats = createAsyncThunk(
 );
 
 // ======================================================
+// EDUCATOR REQUESTS
+// ======================================================
+
+// Get Pending Educator Requests
+export const fetchEducatorRequests = createAsyncThunk(
+  "admin/fetchEducatorRequests",
+  async (_, { rejectWithValue }) => {
+    try {
+      const res = await api.get("/educator-requests");
+      return res.data.requests;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Failed to fetch educator requests");
+    }
+  }
+);
+
+// Approve Educator Request
+export const approveEducatorRequest = createAsyncThunk(
+  "admin/approveEducatorRequest",
+  async (userId, { rejectWithValue, dispatch }) => {
+    try {
+      const res = await api.put(`/educator-requests/${userId}/approve`);
+      dispatch(fetchEducatorRequests());
+      return res.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Failed to approve educator request");
+    }
+  }
+);
+
+// Reject Educator Request
+export const rejectEducatorRequest = createAsyncThunk(
+  "admin/rejectEducatorRequest",
+  async (userId, { rejectWithValue, dispatch }) => {
+    try {
+      const res = await api.put(`/educator-requests/${userId}/reject`);
+      dispatch(fetchEducatorRequests());
+      return res.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || "Failed to reject educator request");
+    }
+  }
+);
+
+// ======================================================
 // INITIAL STATE
 // ======================================================
 
@@ -167,6 +212,10 @@ const initialState = {
   users: [],
   courses: [],
   stats: {},
+  educatorRequests: [],
+  educatorRequestsLoading: false,
+  educatorRequestsError: null,
+  actionLoading: false,
 
   loading: false,
   error: null,
@@ -237,7 +286,48 @@ const adminSlice = createSlice({
           state.loading = false;
           state.error = action.payload;
         }
-      );
+      )
+
+      // ================= EDUCATOR REQUESTS =================
+
+      .addCase(fetchEducatorRequests.pending, (state) => {
+        state.educatorRequestsLoading = true;
+        state.educatorRequestsError = null;
+      })
+
+      .addCase(fetchEducatorRequests.fulfilled, (state, action) => {
+        state.educatorRequestsLoading = false;
+        state.educatorRequests = action.payload;
+      })
+
+      .addCase(fetchEducatorRequests.rejected, (state, action) => {
+        state.educatorRequestsLoading = false;
+        state.educatorRequestsError = action.payload;
+      })
+
+      .addCase(approveEducatorRequest.pending, (state) => {
+        state.actionLoading = true;
+      })
+
+      .addCase(approveEducatorRequest.fulfilled, (state) => {
+        state.actionLoading = false;
+      })
+
+      .addCase(approveEducatorRequest.rejected, (state) => {
+        state.actionLoading = false;
+      })
+
+      .addCase(rejectEducatorRequest.pending, (state) => {
+        state.actionLoading = true;
+      })
+
+      .addCase(rejectEducatorRequest.fulfilled, (state) => {
+        state.actionLoading = false;
+      })
+
+      .addCase(rejectEducatorRequest.rejected, (state) => {
+        state.actionLoading = false;
+      });
   },
 });
 

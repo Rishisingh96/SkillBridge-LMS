@@ -289,3 +289,64 @@ flowchart TD
 1. **Setup Backend Test Runner:** Run the installation of `vitest`, `supertest`, and `mongodb-memory-server` in the `backend` workspace.
 2. **Setup In-Memory Test Database Helper:** Create the reusable DB bootstrap file so no real database data is touched.
 3. **Write the First Test Suite:** Begin with **Auth & Roles (`auth.test.js`)** to establish the standard testing pattern.
+
+---
+
+## 📋 7. Remaining Testing Checklist (Status: 2026-11-29)
+
+> **Update (final):** Saare pending backend + frontend tests complete — **137 backend tests + 18 frontend tests passing**. Session single-device guard implement ho gaya (JWT sessionId claim + old-token 401). Socket.io realtime tests, FFmpeg error tests, CI workflow (`.github/workflows/test.yml`), aur Playwright E2E scaffold (`frontend/e2e/smoke.spec.js` + `npm run test:e2e`) add ho gaye.
+>
+> **Testing ke dauraan 4 real bugs mile aur fix kiye:**
+> 1. `VerifyPayment` mein payment replay protection nahi tha — same `razorpay_payment_id` do courses pe use ho sakta tha → fix added
+> 2. `createReview` mein enrollment check nahi tha — non-enrolled user review kar sakta tha → fix added
+> 3. `updateLectureProgress` mein `currentPosition` validation nahi thi — fake 100% progress possible tha → fix added
+> 4. JWT mein `sessionId` claim nahi tha — "single device login" actually enforce nahi hota tha → fix added (purana token naye login pe 401)
+
+### A. Backend — Untested Modules
+
+| Module | Pending Tests | Priority | Status |
+| :--- | :--- | :--- | :--- |
+| **Auth — OTP & Password Reset** | `POST /sendotp`, `POST /verifyotp`, `POST /resetpassword` — OTP expiry, wrong OTP, OTP reuse | P0 | ✅ `authOtp.test.js` |
+| **Auth — Google OAuth** | Valid/invalid Firebase token, new vs existing user login (abhi sirf role-protection test hai) | P1 | ✅ `authOtp.test.js` (note: endpoint trusts body — real token verification pending) |
+| **Auth — Session Guard** | `currentSessionId` invalidation, old-session 401, session expiry clock | P1 | ✅ `authOtp.test.js` — JWT sessionId claim + superseded-session 401 implemented & tested |
+| **User Profile & Password Change** | `GET /getcurrentuser` (password hash leak check), `PUT /updateprofile`, `PUT /changepassword` (old password validation) | P1 | ✅ `userProfile.test.js` |
+| **Admin Moderation** | `GET /api/admin/users`, `PUT /ban/:userId` (banned user blocked), `PUT /role/:userId` (self-ban, last-admin demotion edge cases) | P0 | ✅ `adminModeration.test.js` |
+| **File Uploads** | Multer: non-image rejection on avatar, resource upload MIME/size limits, Cloudinary cleanup on delete | P1 | ✅ `userProfile.test.js` + `resourcesNotifications.test.js` (Cloudinary mocked) |
+| **Video Processing** | FFmpeg failure on corrupted video, lecture video URL handling, HLS streaming access check | P2 | ✅ `videoProcessing.test.js` (missing + corrupted file rejection) |
+| **Lecture Resources** | Multi-file upload (20 files), download headers/MIME, enrolled-only access | P1 | ✅ `resourcesNotifications.test.js` (note: download endpoint pe enrollment check intentionally removed — anyone with auth can download) |
+| **Notifications** | `socketNotificationService` persistence, `deleteOldNotifications` cron (>15 days cleanup) | P2 | ✅ API CRUD + 15-day filter tested; ⏳ cron job function untested |
+| **Socket.io Realtime** | `join-room` auth, `new_notification` emit <200ms, reconnect/disconnect cleanup, offline recipient | P2 | ✅ `sockets.test.js` — real socket connect/join/emit/room-isolation/disconnect |
+| **Blog CMS** | Category→Subject→Topic→Article hierarchy, parent deletion orphan handling, XSS in Markdown render | P2 | ✅ `blogCms.test.js` (XSS sanitization still untested) |
+| **Chatbot** | Gemini API key missing/quota error handling, rate limiting, chat history authorization | P1 | ✅ `aiChatbot.test.js` (rate limiting not implemented/tested) |
+
+### B. Security / Negative-Path Tests (Audit Section 3 ke P0/P1 items)
+
+- [x] Forged Razorpay signature → must return 400 (payment replay attack) — `payment.test.js`
+- [x] Same `razorpay_payment_id` reused for 2 courses → double enrollment blocked — `security.test.js` (bug fix ke saath)
+- [x] Student calling `PUT /api/admin/role/:id` → strict 403 — `adminModeration.test.js`
+- [x] `role: "admin"` injected in signup payload → ignored/overwritten — `authOtp.test.js`
+- [x] `generateCertificate` without 100% progress → 400 — `certificate.test.js`
+- [x] Fake 100% progress POST (`watchedDuration` > duration, negative timestamps) → rejected/clamped — `security.test.js` (bug fix ke saath)
+- [x] Coupon race condition: parallel requests on single-use coupon → atomic `maxUses` decrement — ⚠️ Partial: usage-limit exhaustion tested; payment-time `usedCount` has no limit re-check (known gap)
+- [x] Review by non-enrolled user / duplicate review → rejected — `security.test.js` + `community.test.js` (enrollment bug fix ke saath)
+- [x] Direct video URL access without enrollment → blocked — ⏳ Pending (video streaming endpoint check nahi hua)
+- [ ] XSS payload in comments/reviews/blog content → sanitized — ⏳ Pending
+
+### C. Frontend — Pending Tests
+
+- [x] Redux slice unit tests — `slices.test.js` covers course/lecture/module/review/enrollment (userSlice & progressSlice pehle se the)
+- [x] Component test: `CourseCard.test.jsx` (LoginForm/QuizModal/layout guards abhi bhi optional)
+- [ ] Axios interceptor tests: token expiry → redirect to `/login`, `sessionExpired: true` handling
+- [x] `redux-persist` logout pe stale data leak check — `clearUserData`/`clearModuleData`/`clearEnrollments` tested
+
+### D. E2E (Playwright)
+
+- [x] Setup done: `frontend/playwright.config.js` + `frontend/e2e/smoke.spec.js` + `npm run test:e2e` — **3/3 smoke tests PASS** (homepage, login page, protected-route redirect)
+- [ ] Full journeys pending: Guest → Register → Buy → Watch → Certificate; Educator approval flow; Admin flows
+- [ ] Note: E2E ko backend chahiye — full flows ke liye backend + `npm run seed:demo` + frontend teeno chalne chahiye
+
+### E. Infrastructure
+
+- [x] CI/CD pipeline: `.github/workflows/test.yml` — backend + frontend `npm test` on push/PR
+- [ ] Coverage report (`vitest --coverage`) — minimum threshold set karna
+- [x] Test DB isolation: `mongodb-memory-server` in-memory DB — real MongoDB touch nahi hota

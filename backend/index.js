@@ -9,6 +9,7 @@ import { initializeSocket } from "./service/socketNotificationService.js";
 
 // Notification Cleanup
 import { deleteOldNotifications } from "./service/notificationService.js";
+import { migrateExistingEducators } from "./config/migrateEducators.js";
 
 dotenv.config();
 
@@ -30,6 +31,9 @@ server.listen(port, async () => {
   try {
     await connectDb();
     console.log(`🚀 Server running on port ${port}`);
+
+    // Migrate existing educators to approved status
+    await migrateExistingEducators();
 
     // Run cleanup once on server startup (after DB is connected)
     try {

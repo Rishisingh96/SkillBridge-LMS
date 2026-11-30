@@ -36,7 +36,7 @@ const isAuth = async (req, res, next) => {
     // find user
     const user = await User.findById(
       decoded.userId
-    ).select("_id role isBanned currentSessionId sessionExpiresAt");
+    ).select("_id role isBanned currentSessionId sessionExpiresAt educatorApprovalStatus");
 
     console.log("User Found:", user);
     
@@ -52,6 +52,16 @@ const isAuth = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "Account banned",
+      });
+    }
+
+    // ✅ Single-Device Session Guard
+    // Token carries sessionId — reject if user's active session changed (new login elsewhere)
+    if (decoded.sessionId && user.currentSessionId && decoded.sessionId !== user.currentSessionId) {
+      return res.status(401).json({
+        success: false,
+        message: "Session superseded. Please login again.",
+        sessionExpired: true,
       });
     }
 
@@ -77,6 +87,7 @@ const isAuth = async (req, res, next) => {
     req.user = {
       _id: user._id,
       role: user.role,
+      educatorApprovalStatus: user.educatorApprovalStatus,
     };
 
     // ✅ attach userId for backward compatibility

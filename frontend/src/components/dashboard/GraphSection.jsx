@@ -54,7 +54,7 @@ const GlassCard = ({ children, glow, delay = 0 }) => {
       whileInView="visible"
       viewport={{ once: true }}
       transition={{ delay }}
-      className="relative overflow-hidden rounded-3xl border border-white/20 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-2xl shadow-[0_10px_60px_rgba(0,0,0,0.08)] dark:shadow-[0_10px_60px_rgba(0,0,0,0.4)]"
+      className="relative overflow-hidden rounded-3xl min-w-0 border border-white/20 dark:border-white/10 bg-white/70 dark:bg-white/5 backdrop-blur-2xl shadow-[0_10px_60px_rgba(0,0,0,0.08)] dark:shadow-[0_10px_60px_rgba(0,0,0,0.4)]"
     >
       {/* Glow */}
       <div
@@ -207,9 +207,9 @@ const GraphSection = ({ enrollmentByCourse, creatorCourseData }) => {
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
-              className="h-[340px] w-full"
+              className="h-[340px] w-full min-w-0"
             >
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={undefined}>
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                 <BarChart
                   data={CourseProgressData}
                   margin={{
@@ -287,9 +287,9 @@ const GraphSection = ({ enrollmentByCourse, creatorCourseData }) => {
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
-              className="h-[340px] w-full"
+              className="h-[340px] w-full min-w-0"
             >
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={undefined}>
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={250}>
                 <BarChart
                   data={EnrollData}
                   margin={{
