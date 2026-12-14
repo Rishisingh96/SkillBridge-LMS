@@ -152,6 +152,83 @@ npm run test:e2e       # Playwright e2e tests
 
 ---
 
+## 🔄 How It Works — Feature Deep Dive
+
+### 1. 🔐 Authentication & Role System
+- User registers/logs in → backend verifies credentials with **bcryptjs**, issues **JWT** tokens stored in **httpOnly cookies**
+- Every request passes through middleware that decodes the JWT and attaches `req.user` with role: `student | educator | admin`
+- Route-level guards restrict access — e.g. only educators can create courses, only admins can manage users/coupons
+- **Firebase** is used on the frontend for additional auth flows (Google sign-in etc.)
+
+### 2. 📚 Course Creation → Publishing Flow (Educator)
+```
+Educator creates Course → adds Modules → adds Lectures (video/PDF/resources)
+        ↓
+Video uploaded via multer → sent to Cloudinary → ffmpeg transcodes to HLS
+        ↓
+Course status: draft → published → visible to students in catalog + search
+```
+- Courses have **modules** (sections) containing **lectures** (videos, notes, resources)
+- Educators can attach **quizzes** to lectures — questions, options, correct answers
+- Reviews/ratings system lets students rate courses; educator sees feedback in dashboard
+
+### 3. 🛒 Enrollment & Payment Flow (Student)
+```
+Student picks course → Razorpay checkout (or free enroll / coupon code)
+        ↓
+Razorpay creates order → payment → signature verification on backend
+        ↓
+Enrollment record created (with validity/expiry) → Socket.IO notification fired
+        ↓
+Student dashboard unlocks course content
+```
+- **Coupons** apply discounts before checkout; **subscriptions** handled separately
+- Enrollment expiry tracked — expired access is blocked by middleware
+- Full **purchase history** + order records stored in MongoDB
+
+### 4. 🎥 Video Streaming Pipeline
+- Lecture videos upload to **Cloudinary** → **ffmpeg** generates **HLS** segments (adaptive streaming)
+- Frontend uses **hls.js** for smooth playback with quality switching
+- Extra resources (PDFs, ZIPs, docs) stored and served via `/uploads` + Cloudinary
+
+### 5. 📈 Progress Tracking Engine
+- Every lecture completion, quiz attempt, and resource view writes to `LectureProgress` model
+- Progress % calculated per course → shown as progress bars in student dashboard
+- **Quiz completion** gates: some lectures may require quiz pass to mark complete
+- On **100% completion** → certificate generation triggers automatically
+
+### 6. 🏆 Certificate System
+- `pdfkit` generates a **branded PDF certificate** with student name, course, completion date
+- Certificate stored (Cloudinary/disk), downloadable from student dashboard
+- Certificate record kept in DB → verifiable, admin can revoke if needed
+
+### 7. 💬 Comments, Quizzes & Engagement
+- Students comment on lectures → threaded **replies**, **likes**, **pinned comments** by educator
+- Quizzes evaluated server-side; attempts & scores saved per student
+- **Search** across courses/blogs via `searchController`
+
+### 8. 🔔 Real-time Notification System
+- **Socket.IO** server in `sockets/` pushes instant events to connected clients
+- Triggers: enrollment success, new lecture published, certificate issued, admin announcements, payment events
+- Notifications persisted in DB → notification center in UI shows unread count + history
+- **Nodemailer** sends email notifications in parallel for critical events
+
+### 9. 🤖 AI Chatbot (Gemini)
+- `chatbotController` calls **Google Gemini API** (`@google/genai`)
+- Chat history model stores conversations per user
+- Helps students with course-related queries inside the app
+
+### 10. 📝 Blog CMS
+- Separate content engine: **categories → models → topics → blogs**
+- Admin/educator can publish SEO-friendly articles; `seoController` manages meta/OG tags for better ranking
+- `react-helmet-async` on frontend renders dynamic `<head>` per page
+
+### 11. 🛡️ Admin Control Center
+- Admin panel covers: user management (roles, ban), course moderation, orders/refunds view, coupon creation, blog CMS, SEO settings, platform analytics
+- `adminController` + `migrateProgress.js`, `createDemoUsers.js` scripts for ops tasks
+
+---
+
 ## 🔌 API Overview
 
 REST API with role-protected routes:
